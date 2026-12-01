@@ -15,10 +15,6 @@ runs:
         fi
         # The test file is copied to the repo root so pytest reads the service's own config.
         # Run from the action folder, it would read the pyproject.toml of this reusable-workflows checkout.
-        cp "${{ github.action_path }}/test_migrations.py" test_zp_check_migrations.py
-        trap 'rm -f test_zp_check_migrations.py' EXIT
-        if [ "$PKG_MANAGER" = "uv" ]; then
-          uv run pytest test_zp_check_migrations.py
-        else
-          poetry run pytest test_zp_check_migrations.py
-        fi
+        cp "${{ github.action_path }}/test_migrations.py" run--test_migrations.py
+        trap 'rm -f run--test_migrations.py' EXIT
+        uv run pytest run--test_migrations.py
