@@ -1,0 +1,12 @@
+# An org ruleset runs this workflow in each Django repo it targets.
+# It runs the db tests on main plus the queued PR, right before the PR merges.
+on:
+  pull_request:
+  merge_group:
+run-name: Merge queue ${{ github.event.merge_group.head_ref || github.event.number }}
+name: Merge Queue Tests
+jobs:
+  tests:
+    if: github.event_name == 'merge_group'
+    uses: zerapix/reusable-workflows/.github/workflows/py-test-w-db.yml@z_v2
+    secrets: inherit
