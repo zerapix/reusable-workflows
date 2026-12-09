@@ -1,10 +1,12 @@
 # This workflow is used to run unit tests on something that needs an RDS database running.
+# An org ruleset also runs it on merge_group, to test queued PRs in repos that use the merge queue.
 on:
   workflow_call:
+  merge_group:
 defaults:
   run:
     shell: bash
-run-name: Testing pr ${{ github.event.number }} (w/db) for commit ${{ github.event.after || '*first*' }}
+run-name: ${{ github.event_name == 'merge_group' && format('Merge queue {0} (w/db)', github.event.merge_group.head_ref) || format('Testing pr {0} (w/db) for commit {1}', github.event.number, github.event.after || '*first*') }}
 name: Run Tests w/DB
 jobs:
   redirect:
