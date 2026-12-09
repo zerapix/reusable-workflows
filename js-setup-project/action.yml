@@ -36,8 +36,12 @@ runs:
       shell: bash
       env:
         GEMFURY_DEPLOY_TOKEN: ${{ inputs.GEMFURY_DEPLOY_TOKEN }}
+      # Yarn 1 never reads .yarnrc.yml, so it needs no login here.
       run: |
-        printf 'npmRegistries:\n  "//npm.fury.io/zerapix/":\n    npmAuthToken: "%s"\n' "$GEMFURY_DEPLOY_TOKEN" >> ~/.yarnrc.yml
+        if [[ "$(yarn --version)" == 1.* ]]; then
+          exit 0
+        fi
+        yarn config set --home 'npmRegistries["//npm.fury.io/zerapix/"].npmAuthToken' "$GEMFURY_DEPLOY_TOKEN" > /dev/null
     - name: Install Yarn/Serverless Deps Into ${{ steps.setup_node.outputs.node-version }}
       # # Would like to run with `--frozen-lockfile`, but I think updating the version number makes the yarn installer
       # # think a big enough change happened to the package.json that it can't do a `--frozen-lockfile` anymore.
