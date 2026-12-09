@@ -4,9 +4,6 @@ inputs:
   GEMFURY_PUBLISH_TOKEN:
     description: Gemfury Publish Token
     required: true
-  push-url:
-    description: Gemfury upload address for the account.
-    default: https://push.fury.io/zerapix/
 runs:
   using: composite
   steps:
@@ -23,5 +20,4 @@ runs:
       shell: bash
       env:
         GEMFURY_PUBLISH_TOKEN: ${{ inputs.GEMFURY_PUBLISH_TOKEN }}
-        PUSH_URL: ${{ inputs.push-url }}
-      run: curl --silent --show-error --fail-with-body -u "$GEMFURY_PUBLISH_TOKEN:NOPASS" -F package=@package.tgz "$PUSH_URL"
+      run: curl --silent --show-error --fail-with-body -u "$GEMFURY_PUBLISH_TOKEN:NOPASS" -F package=@package.tgz https://push.fury.io/zerapix/
