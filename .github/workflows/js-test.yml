@@ -1,0 +1,89 @@
+on:
+  workflow_call:
+    inputs:
+      extra-commands:
+        type: string
+        default: ''
+        description: >-
+          More commands to run in the checks job, one per line, after the
+          standard scripts (lint, format:check, build, build-storybook).
+name: Run JS Tests
+defaults:
+  run:
+    shell: bash
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    outputs:
+      checks: ${{ steps.plan.outputs.checks }}
+      tests: ${{ steps.plan.outputs.tests }}
+      peer-sets: ${{ steps.plan.outputs.peer-sets }}
+    steps:
+      - uses: zerapix/reusable-workflows/all-checkout@z_v2
+      - name: Read package.json
+        id: plan
+        env:
+          EXTRA_COMMANDS: ${{ inputs.extra-commands }}
+        run: node .reusable-workflows/scripts/js-test-plan.cjs
+      - name: Show the plan
+        env:
+          CHECKS: ${{ fromJSON(steps.plan.outputs.checks) }}
+          TESTS: ${{ fromJSON(steps.plan.outputs.tests) }}
+          PEER_SETS: ${{ steps.plan.outputs.peer-sets }}
+        run: |
+          printf 'Checks:\n%s\n\nTests:\n%s\n\nPeer sets: %s\n' "$CHECKS" "$TESTS" "$PEER_SETS"
+
+  checks:
+    name: checks
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.checks) != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: zerapix/reusable-workflows/all-checkout@z_v2
+      - uses: ./.reusable-workflows/js-setup-project
+      - name: Run checks
+        run: ${{ fromJSON(needs.plan.outputs.checks) }}
+
+  tests:
+    name: ${{ matrix.peers.name }}
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.tests) != '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        peers: ${{ fromJSON(needs.plan.outputs.peer-sets) }}
+    steps:
+      - uses: zerapix/reusable-workflows/all-checkout@z_v2
+      - uses: ./.reusable-workflows/js-setup-project
+
+      - name: Install peer versions
+        if: ${{ matrix.peers.packages }}
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
+          PACKAGES: ${{ matrix.peers.packages }}
+        run: |
+          mapfile -t specs <<< "$PACKAGES"
+          yarn up "${specs[@]}"
+
+      - name: Check the installed versions
+        if: ${{ matrix.peers.packages }}
+        env:
+          PACKAGES: ${{ matrix.peers.packages }}
+        run: |
+          while IFS= read -r spec; do
+            name=${spec%@*}
+            major=${spec##*@}
+            major=${major#[~^]}
+            major=${major%%.*}
+            version=$(node -p "require('./node_modules/$name/package.json').version")
+            echo "$name $version"
+            if [[ $major =~ ^[0-9]+$ && $version != "$major".* ]]; then
+              echo "::error::$name is $version, but $spec was asked for."
+              exit 1
+            fi
+          done <<< "$PACKAGES"
+
+      - name: Run tests
+        run: ${{ fromJSON(needs.plan.outputs.tests) }}
