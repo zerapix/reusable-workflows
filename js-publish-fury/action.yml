@@ -4,18 +4,20 @@ inputs:
   GEMFURY_PUBLISH_TOKEN:
     description: Gemfury Publish Token
     required: true
-  registry:
-    description: Gemfury npm registry to publish to. Yarn needs the trailing slash.
-    default: https://npm.fury.io/zerapix/
 runs:
   using: composite
   steps:
     - name: Build Library
       shell: bash
       run: yarn build
+    - name: Pack Library
+      shell: bash
+      run: yarn pack --out package.tgz
+    # GEMFURY_PUBLISH_TOKEN is a Gemfury push token. It can only upload files to push.fury.io.
+    # The npm registry at npm.fury.io refuses it, so `yarn npm publish` can't be used here.
+    # py-publish-fury sends the same token to push.fury.io in the same way.
     - name: Publish to Gemfury
       shell: bash
       env:
-        YARN_NPM_PUBLISH_REGISTRY: ${{ inputs.registry }}
-        YARN_NPM_AUTH_TOKEN: ${{ inputs.GEMFURY_PUBLISH_TOKEN }}
-      run: yarn npm publish --tolerate-republish
+        GEMFURY_PUBLISH_TOKEN: ${{ inputs.GEMFURY_PUBLISH_TOKEN }}
+      run: curl --silent --show-error --fail-with-body -u "$GEMFURY_PUBLISH_TOKEN:NOPASS" -F package=@package.tgz https://push.fury.io/zerapix/
