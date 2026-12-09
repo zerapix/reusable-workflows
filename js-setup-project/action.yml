@@ -1,6 +1,10 @@
 name: 'Setup Node and Yarn Project Deps'
 description: 'Reusable action to setup node and yarn.'
 inputs:
+  GEMFURY_DEPLOY_TOKEN:
+    description: Gemfury Deploy Token, for installing our private @zerapix packages.
+    required: false
+    default: ''
   fetch-depth:
     # Defaults to only current, use "0" to fetch all history for use by version bumper.
     description: Git Fetch Depth
@@ -25,6 +29,15 @@ runs:
       with:
         node-version: "24"
         cache: "yarn"
+    # Yarn reads auth for a registry from npmRegistries in the user's ~/.yarnrc.yml. The repo's own
+    # .yarnrc.yml only says which registry @zerapix packages come from, so the token stays out of the repo.
+    - name: Login to Gemfury
+      if: inputs.GEMFURY_DEPLOY_TOKEN != ''
+      shell: bash
+      env:
+        GEMFURY_DEPLOY_TOKEN: ${{ inputs.GEMFURY_DEPLOY_TOKEN }}
+      run: |
+        printf 'npmRegistries:\n  "//npm.fury.io/zerapix/":\n    npmAuthToken: "%s"\n' "$GEMFURY_DEPLOY_TOKEN" >> ~/.yarnrc.yml
     - name: Install Yarn/Serverless Deps Into ${{ steps.setup_node.outputs.node-version }}
       # # Would like to run with `--frozen-lockfile`, but I think updating the version number makes the yarn installer
       # # think a big enough change happened to the package.json that it can't do a `--frozen-lockfile` anymore.

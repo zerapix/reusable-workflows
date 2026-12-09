@@ -79,6 +79,8 @@ jobs:
       - uses: ./.reusable-workflows/js-setup-project
         if: ${{ inputs.lang == 'js' }}
         name: js - Setup Project
+        with:
+          GEMFURY_DEPLOY_TOKEN: ${{ secrets.GEMFURY_DEPLOY_TOKEN }}
 
       - name: js - Copy Proper `.version.json` config file.
         if: ${{ inputs.lang == 'js' }}
