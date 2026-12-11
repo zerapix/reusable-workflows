@@ -27,18 +27,29 @@ runs:
         git config user.name "$(git log -n 1 --pretty=format:%an) (action)"
         git config user.email "$(git log -n 1 --pretty=format:%ae)"
         yarn commit-and-tag-version
-        # Push branch first, if this fails we want to stop here (before push tag).
 
+    # The atomic push sends main and the release tag together: both land or neither does.
+    # If neither lands, main is unchanged and re-running the job can release normally.
     - name: Push Release To Main
+      id: push-release
       shell: bash
       run: |
-        echo "If Below Push Fails, that means another PR was merged; we let that next PR create the release and let us remain failed here."
-        git push origin main
-        git push --follow-tags origin main
+        tag_name="$(git describe --tags --abbrev=0)"
+        if push_result="$(git push --atomic --porcelain origin main "refs/tags/$tag_name" 2>&1)"; then
+          echo "$push_result"
+          exit 0
+        fi
+        echo "$push_result"
+        if grep -qE $'^!\trefs/heads/main:refs/heads/main\t\[rejected\] \((fetch first|non-fast-forward)\)' <<< "$push_result"; then
+          echo "main-behind=true" >> "$GITHUB_OUTPUT"
+          echo "::error::Push rejected because main moved on: another PR was merged at the same time. Neither main nor tag $tag_name was pushed. That PR's release will include this change."
+        else
+          echo "::error::Push of main and tag $tag_name was rejected (see the push output above). Neither was pushed, so main is unchanged. Re-run this job to try the release again."
+        fi
+        exit 1
 
-    # TODO: Won't have access to github event info?  See if this still works in an action
-    - name: If Push Fails, Comment On PR About Why
-      if: failure() && github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged
+    - name: If Main Was Behind, Comment On PR About Why
+      if: failure() && steps.push-release.outputs.main-behind == 'true' && github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged
       uses: thollander/actions-comment-pull-request@v3
       with:
         message: |
