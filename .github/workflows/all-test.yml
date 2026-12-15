@@ -121,6 +121,19 @@ jobs:
         ports:
         - 15432:5432
 
+  # The org ruleset requires this one job, so one rule covers every repo, whatever ran above.
+  # It must not be skipped when a job above fails: GitHub counts a skipped required check as passed.
+  checks-passed:
+    name: Checks Passed
+    if: ${{ always() }}
+    needs: [get-prs-slot, js-test, py-test, py-test-w-db]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if a job above failed or was cancelled
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
+      - run: echo "Checks Passed"
+
 #  # We now automatically analyze code for any PR that targets the main branch; so this is duplicative now.
 #  analyze:
 #    uses: zerapix/reusable-workflows/.github/workflows/py-analyze.yml@z_v2
