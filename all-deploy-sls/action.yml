@@ -10,13 +10,6 @@ inputs:
     required: false
     default: ''
 
-  AWS_ACCESS_KEY_ID:
-    description: AWS Key ID to use while deploying.
-    required: true
-
-  AWS_SECRET_ACCESS_KEY:
-    description:  AWS Key Secret to use while deploying.
-    required: true
 runs:
   using: composite
   steps:
@@ -47,6 +40,26 @@ runs:
     - name: Install Yarn/Serverless Deps Into ${{ steps.setup_node.outputs.node-version }}
       run: yarn install
       shell: bash
+    # Deploys sign in to AWS with zp-global's `zpGlobal-<environment>-githubDeploy` role, using a
+    # short-lived GitHub token, so there are no stored keys to copy. Each environment is its own AWS account.
+    # A session lasts up to 2 hours, since CloudFormation can take that long when it retries.
+    - name: Find the AWS account for the environment
+      id: account
+      shell: bash
+      run: |
+        case "${{ inputs.environment }}" in
+          dev) echo "id=770475165432" >> "$GITHUB_OUTPUT" ;;
+          prod) echo "id=202602271804" >> "$GITHUB_OUTPUT" ;;
+          *) echo "::error ::No AWS account is known for the ${{ inputs.environment }} environment."; exit 1 ;;
+        esac
+    - name: Sign in to AWS with the GitHub deploy role
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: arn:aws:iam::${{ steps.account.outputs.id }}:role/zpGlobal-${{ inputs.environment }}-githubDeploy
+        role-session-name: ${{ github.event.repository.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+        role-duration-seconds: 7200
+        aws-region: us-west-2
+
     - name: Set stage to use output
       shell: bash
       id: stage
@@ -63,11 +76,6 @@ runs:
         timeout-minutes: 20
         limit-access-to-actor: true
       env:
-        # todo: checkout what we can do with `SERVERLESS_ACCESS_KEY`:
-        #  SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
-        # todo: For now use AWS credentials directly
-        AWS_ACCESS_KEY_ID: ${{ inputs.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ inputs.AWS_SECRET_ACCESS_KEY }}
         APP_ENV: ${{ inputs.environment }}
 
     - name: Serverless Deploy to dev
@@ -77,11 +85,6 @@ runs:
         yarn sls deploy --verbose --stage ${{ steps.stage.outputs.value }} --force
       shell: bash
       env:
-        # todo: checkout what we can do with `SERVERLESS_ACCESS_KEY`:
-        #  SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
-        # todo: For now use AWS credentials directly
-        AWS_ACCESS_KEY_ID: ${{ inputs.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ inputs.AWS_SECRET_ACCESS_KEY }}
         APP_ENV: ${{ inputs.environment }}
 
         # For now, we hard-code to default to the us-west-2 aws region.
