@@ -18,8 +18,8 @@ runs:
     - name: Refuse runs that are not for main
       shell: bash
       run: |
-        if [ "${{ github.ref }}" != "refs/heads/main" ]; then
-          echo "::error ::Releases are made only from main, but this run is for ${{ github.ref }}."
+        if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+          echo "::error ::Releases are made only from main, but this run is for $GITHUB_REF."
           exit 1
         fi
 
@@ -34,7 +34,7 @@ runs:
       id: key
       shell: bash
       run: |
-        key="$(aws ssm get-parameter --name /githubRelease/zreleasebot_private_key --with-decryption --query Parameter.Value --output text)"
+        key="$(aws ssm get-parameter --name /reusableWorkflows/all/zreleasebot_private_key --with-decryption --query Parameter.Value --output text)"
         while IFS= read -r line; do
           if [ -n "$line" ]; then echo "::add-mask::$line"; fi
         done <<< "$key"
