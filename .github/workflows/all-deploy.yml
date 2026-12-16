@@ -47,7 +47,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: zerapix/reusable-workflows/all-checkout@z_v2
+      - uses: zerapix/reusable-workflows/all-checkout@test
 
       - uses: ./.reusable-workflows/js-setup-project
         if: ${{ inputs.lang == 'js' }}

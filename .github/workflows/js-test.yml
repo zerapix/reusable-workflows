@@ -20,7 +20,7 @@ jobs:
       tests: ${{ steps.plan.outputs.tests }}
       peer-sets: ${{ steps.plan.outputs.peer-sets }}
     steps:
-      - uses: zerapix/reusable-workflows/all-checkout@z_v2
+      - uses: zerapix/reusable-workflows/all-checkout@test
       - name: Read package.json
         id: plan
         env:
@@ -40,7 +40,7 @@ jobs:
     if: ${{ fromJSON(needs.plan.outputs.checks) != '' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: zerapix/reusable-workflows/all-checkout@z_v2
+      - uses: zerapix/reusable-workflows/all-checkout@test
       - uses: ./.reusable-workflows/js-setup-project
         with:
           GEMFURY_DEPLOY_TOKEN: ${{ secrets.GEMFURY_DEPLOY_TOKEN }}
@@ -57,7 +57,7 @@ jobs:
       matrix:
         peers: ${{ fromJSON(needs.plan.outputs.peer-sets) }}
     steps:
-      - uses: zerapix/reusable-workflows/all-checkout@z_v2
+      - uses: zerapix/reusable-workflows/all-checkout@test
       - uses: ./.reusable-workflows/js-setup-project
         with:
           GEMFURY_DEPLOY_TOKEN: ${{ secrets.GEMFURY_DEPLOY_TOKEN }}
