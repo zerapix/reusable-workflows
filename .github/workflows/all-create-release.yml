@@ -43,6 +43,14 @@ jobs:
     # Closing a PR without merging it also sends a `pull_request: closed` event.
     # Only a merged PR should make a release, so every job here checks `merged`.
     if: "${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.merged) && !startsWith(github.event.head_commit.message, 'chore(release): ') && !failure() && !cancelled() }}"
+    # id-token lets the job sign in to AWS to read zReleaseBot's key. Naming any permission here turns the
+    # rest off, so the ones the release steps use are listed too: contents to make the GitHub release,
+    # and pull-requests and issues to comment on the pull request.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
     outputs:
       # github.event.inputs.environment == 'prod' && steps.prod_step.outputs.url || steps.staging_step.outputs.url
       # case(inputs.cache-retain == 'true', '(with forced cache-retain)', '')
@@ -52,7 +60,6 @@ jobs:
       - uses: zerapix/reusable-workflows/all-checkout-writable@z_v2
         with:
           zreleasebot_app_id: ${{ secrets.ZRELEASEBOT_APP_ID }}
-          zreleasebot_private_key: ${{ secrets.ZRELEASEBOT_PRIVATE_KEY }}
 
       # ******************************************************
       # --------------------- Python -------------------------
