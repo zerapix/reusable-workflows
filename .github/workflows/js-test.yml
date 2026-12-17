@@ -91,3 +91,16 @@ jobs:
 
       - name: Run tests
         run: ${{ fromJSON(needs.plan.outputs.tests) }}
+
+  # The org ruleset requires a job with this name before a pull request can merge.
+  # It must not be skipped when a job above fails: GitHub counts a skipped required check as passed.
+  checks-passed:
+    name: Checks Passed
+    if: ${{ always() }}
+    needs: [plan, checks, tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if a job above failed or was cancelled
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
+      - run: echo "Checks Passed"
