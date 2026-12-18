@@ -111,9 +111,17 @@ Parameter Store, through zp-global's `zpGlobal-prod-githubRelease` role. That wo
   the shared workflows already ask for what they need.
 - The org secrets `GEMFURY_DEPLOY_TOKEN` and `ZRELEASEBOT_APP_ID`, through `secrets: inherit`. No AWS keys.
 
-**Trying a change to these workflows:** push it to the `test` branch and point a test repo, like
-release-testing-py, at `@test`. Tests and dev deploys work from `@test`. Releases and prod deploys don't, so
-those can only be tried once the change is on `z_v2`.
+**Trying a change to these workflows:** merge your branch into the `test` branch, and point a test repo, like
+release-testing-py, at `@test`.
+
+- On `test`, every reference from one of these workflows to another, or to one of this repo's actions, says
+  `@test` instead of `@z_v2`. That way `py-deploy.yml@test` runs `all-deploy.yml@test`, which checks out
+  this repo's actions at `@test` too, and the whole chain runs your change.
+- A merge can bring in new `@z_v2` references. Change them to `@test` before pushing, and check that
+  `git grep @z_v2 -- '*.yml'` on `test` finds none outside the README. Otherwise part of the run uses
+  `z_v2`'s code, and a passing run proves nothing about your change.
+- Tests and dev deploys work from `@test`. Releases and prod deploys don't, so those can only be tried once
+  the change is on `z_v2`.
 
 **When AWS refuses the sign-in,** the error is `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
 It usually means one of these:
