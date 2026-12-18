@@ -1,16 +1,19 @@
 Repo for workflows we reuse in our various projects.
 
 - [How To Use](#how-to-use)
-    * [Optional SLS Deploy Features](#optional-sls-deploy-features)j
+    * [Signing in to AWS](#signing-in-to-aws)
+    * [Optional SLS Deploy Features](#optional-sls-deploy-features)
 
 # How To Use
 
 These reusable workflows can be used in other repos under the same organization
 to test and deploy code.
 
-Right now we only have workflows for Python + Serverless deployments.
+The workflows cover Python and JavaScript repos that deploy with Serverless. Each `all-*.yml` workflow takes
+`lang: py` or `lang: js`. The `py-*.yml` workflows are short wrappers that pass `lang: py` for you.
 
-The standard configuration in other Python/Serverless repos is this:
+The standard configuration in a Python/Serverless repo is this. Always call the workflows at `@z_v2`, and
+pass `secrets: inherit`. Don't add a `permissions:` block: the shared workflows set their own.
 
 Deploy To User Selectable Environment:
 
@@ -74,13 +77,51 @@ Run Tests:
 ```yaml
 # file: test.yml
 name: Run Tests
-on: pull_request
-run-name: Testing pr ${{ github.event.number }} for commit ${{ github.event.after }}
+on: [pull_request, merge_group]
 jobs:
   reusable:
-    uses: zerapix/reusable-workflows/.github/workflows/py-test-w-db.yml@main
+    uses: zerapix/reusable-workflows/.github/workflows/all-test.yml@z_v2
     secrets: inherit
+    with:
+      lang: py
 ```
+
+Add `need-testing-db: true` under `with:` only when the tests use Postgres. `py-test.yml` and
+`py-test-w-db.yml` are the old way.
+
+## Signing in to AWS
+
+Deploys and releases sign in to AWS with a short-lived token from GitHub, so they need no stored AWS keys.
+The roles live in zp-global, and its README explains them in full.
+
+**Deploys** (`all-deploy.yml`, or `py-deploy.yml`) use zp-global's `zpGlobal-<stage>-githubDeploy` role:
+
+- `dev` and `prs` deploy to the dev account, from any branch of this repo.
+- `prod` deploys to the prod account only from this repo's `z_v2` branch, in a run for a `v` tag like
+  `v1.2.3`. So deploy to prod by picking a release tag, never a branch.
+
+**Releases** (`all-create-release.yml`, or `py-create-release.yml`) read zReleaseBot's private key from prod's
+Parameter Store, through zp-global's `zpGlobal-prod-githubRelease` role. That works only from this repo's
+`z_v2` branch, in a run for the `main` branch.
+
+**What a calling repo needs:**
+
+- Call the workflows at `@z_v2`. Releases and prod deploys refuse any other branch of this repo.
+- No `permissions:` block in the calling workflow. A block without `id-token: write` stops the sign-in, and
+  the shared workflows already ask for what they need.
+- The org secrets `GEMFURY_DEPLOY_TOKEN` and `ZRELEASEBOT_APP_ID`, through `secrets: inherit`. No AWS keys.
+
+**Trying a change to these workflows:** push it to the `test` branch and point a test repo, like
+release-testing-py, at `@test`. Tests and dev deploys work from `@test`. Releases and prod deploys don't, so
+those can only be tried once the change is on `z_v2`.
+
+**When AWS refuses the sign-in,** the error is `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
+It usually means one of these:
+
+- A prod deploy ran for a branch instead of a `v` tag.
+- A release ran for a branch other than `main`.
+- The repo called a workflow at a branch other than `z_v2`, like `@test`.
+- The calling workflow has a `permissions:` block without `id-token: write`.
 
 ## Optional SLS Deploy Features
 
