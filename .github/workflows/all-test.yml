@@ -24,6 +24,10 @@ on:
         type: boolean
         default: false
         description: Set to true for a `js` library, which has no app to deploy a preview of. Runs js-test.yml instead.
+      extra-commands:
+        type: string
+        default: ''
+        description: More commands for js-test.yml to run in its checks job, one per line. Only used with `js-library`.
 defaults:
   run:
     shell: bash
@@ -95,6 +99,7 @@ jobs:
     uses: zerapix/reusable-workflows/.github/workflows/js-test.yml@z_v2
     with:
       runs-on: ${{ inputs.runs-on }}
+      extra-commands: ${{ inputs.extra-commands }}
 
   py-test:
     runs-on: ${{ inputs.runs-on }}
