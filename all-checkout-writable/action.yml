@@ -3,8 +3,6 @@ description: 'Reusable action to setup node and yarn.'
 inputs:
   zreleasebot_app_id:
     description: zReleaseBot - from org secrets - App ID
-  zreleasebot_private_key:
-    description: zReleaseBot - from org secrets - Private Key (used to sign the JWT)
 runs:
   using: "composite"
   steps:
@@ -13,12 +11,46 @@ runs:
     #----------------------------------------------
     # ln -s /home/runner/work/_actions/./.reusable-workflows/test .reusable-workflows
 
+    # zReleaseBot's private key lives in the prod AWS account, in zp-global's `zpGlobal-prod-githubRelease`
+    # setup. AWS hands it only to this release workflow on z_v2, in a run for the main branch. A merged pull
+    # request's run is for the branch it merged into, so this step refuses anything else up front, with a
+    # clearer error than AWS gives.
+    - name: Refuse runs that are not for main
+      shell: bash
+      run: |
+        if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+          echo "::error ::Releases are made only from main, but this run is for $GITHUB_REF."
+          exit 1
+        fi
+
+    - name: Sign in to AWS to read zReleaseBot's key
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: arn:aws:iam::202602271804:role/zpGlobal-prod-githubRelease
+        role-session-name: release-${{ github.run_id }}-${{ github.run_attempt }}
+        aws-region: us-west-2
+
+    - name: Read zReleaseBot's key
+      id: key
+      shell: bash
+      run: |
+        key="$(aws ssm get-parameter --name /reusableWorkflows/all/zreleasebot_private_key --with-decryption --query Parameter.Value --output text)"
+        while IFS= read -r line; do
+          if [ -n "$line" ]; then echo "::add-mask::$line"; fi
+        done <<< "$key"
+        delimiter="$(openssl rand -hex 16)"
+        {
+          echo "private-key<<$delimiter"
+          echo "$key"
+          echo "$delimiter"
+        } >> "$GITHUB_OUTPUT"
+
     - name: zReleaseBot Token
       id: my-app
       uses: getsentry/action-github-app-token@v4.0.0
       with:
         app_id: ${{ inputs.zreleasebot_app_id }}
-        private_key: ${{ inputs.zreleasebot_private_key }}
+        private_key: ${{ steps.key.outputs.private-key }}
     - name: Checkout Project Repo
       uses: actions/checkout@v6
       with:

@@ -1,6 +1,11 @@
 on:
   workflow_call:
     inputs:
+      runs-on:
+        required: false
+        type: string
+        default: ubuntu-latest
+        description: Defaults to x64; specify to use a different runner.
       extra-commands:
         type: string
         default: ''
@@ -14,7 +19,7 @@ defaults:
 jobs:
   plan:
     name: plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     outputs:
       checks: ${{ steps.plan.outputs.checks }}
       tests: ${{ steps.plan.outputs.tests }}
@@ -38,7 +43,7 @@ jobs:
     name: checks
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.checks) != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     steps:
       - uses: zerapix/reusable-workflows/all-checkout@test
       - uses: ./.reusable-workflows/js-setup-project
@@ -51,7 +56,7 @@ jobs:
     name: ${{ matrix.peers.name }}
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.tests) != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     strategy:
       fail-fast: false
       matrix:

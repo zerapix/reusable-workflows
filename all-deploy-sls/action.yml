@@ -20,7 +20,7 @@ runs:
       # If we have an 'override-stage-name', then we can allow for branch-based deploys; as they are not going to dev/prod.
       if: ${{ !inputs.override-stage-name && github.ref_type != 'tag' }}
       run: |
-        echo '::error ::Can only deploy a tag, instead was using ${{ github.ref_type }} ${{ github.ref_name }}!'
+        echo "::error ::Can only deploy a tag, instead was using $GITHUB_REF_TYPE $GITHUB_REF_NAME!"
         exit 1
       shell: bash
     - name: Enable corepack if needed
@@ -48,15 +48,17 @@ runs:
     - name: Find the AWS role for the environment
       id: role
       shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        case "${{ inputs.environment }}" in
+        case "$ENVIRONMENT" in
           dev|prs) account=770475165432; stage=dev ;;
           prod) account=202602271804; stage=prod ;;
-          *) echo "::error ::No AWS account is known for the ${{ inputs.environment }} environment."; exit 1 ;;
+          *) echo "::error ::No AWS account is known for the $ENVIRONMENT environment."; exit 1 ;;
         esac
-        repo="${{ github.event.repository.name }}"
+        repo="${GITHUB_REPOSITORY#*/}"
         echo "arn=arn:aws:iam::$account:role/zpGlobal-$stage-githubDeploy" >> "$GITHUB_OUTPUT"
-        echo "session=${repo:0:40}-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+        echo "session=${repo:0:40}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
     - name: Sign in to AWS with the GitHub deploy role
       uses: aws-actions/configure-aws-credentials@v6
       with:
@@ -68,10 +70,11 @@ runs:
     - name: Set stage to use output
       shell: bash
       id: stage
+      env:
+        OVERRIDE_STAGE: ${{ inputs.override-stage-name }}
+        ENVIRONMENT: ${{ inputs.environment }}
       run: |
-        USER_INPUT1=${{ inputs.override-stage-name }}
-        USER_INPUT2=${{ inputs.environment }}
-        echo "value=${USER_INPUT1:-${USER_INPUT2}}" >> $GITHUB_OUTPUT
+        echo "value=${OVERRIDE_STAGE:-$ENVIRONMENT}" >> "$GITHUB_OUTPUT"
 
     # Can use this to get an SSH endpoint you can connect to and debug via a terminal session.
     - name: (debug + failure) Setup SSH Session
@@ -87,9 +90,10 @@ runs:
       # Hard-coding the environment for now, when we start dealing with other environments
       # look into environment feature of github actions/workflows.
       run: |
-        yarn sls deploy --verbose --stage ${{ steps.stage.outputs.value }} --force
+        yarn sls deploy --verbose --stage "$STAGE" --force
       shell: bash
       env:
+        STAGE: ${{ steps.stage.outputs.value }}
         APP_ENV: ${{ inputs.environment }}
 
         # For now, we hard-code to default to the us-west-2 aws region.
