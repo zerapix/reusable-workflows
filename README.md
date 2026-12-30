@@ -89,6 +89,10 @@ jobs:
 Add `need-testing-db: true` under `with:` only when the tests use Postgres. `py-test.yml` and
 `py-test-w-db.yml` are the old way.
 
+With `lang: js`, `all-test.yml` runs `yarn test` and deploys a preview of the pull request. For a JavaScript
+library, which has no app to deploy, add `js-library: true`. It then runs `js-test.yml` instead: the lint, format
+and build scripts, then the typecheck and tests once for each version of its peer dependencies.
+
 ## Signing in to AWS
 
 Deploys and releases sign in to AWS with a short-lived token from GitHub, so they need no stored AWS keys.
