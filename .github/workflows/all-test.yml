@@ -70,7 +70,7 @@ jobs:
             return script({github, context, devAppHost})
       - run: echo "Assigned PR Slot (${{ steps.slot-num.outputs.result }})."
 
-  js-test:
+  js-deploy-to-prs-slot:
     if: ${{ inputs.lang == 'js' && !inputs.js-library }}
     needs: get-prs-slot
     secrets: inherit
@@ -82,7 +82,7 @@ jobs:
       runs-on: ${{ inputs.runs-on }}
       lang: ${{ inputs.lang }}
 
-  js-unit-test:
+  js-test:
     runs-on: ${{ inputs.runs-on }}
     if: ${{ inputs.lang == 'js' && !inputs.js-library }}
     steps:
@@ -154,7 +154,7 @@ jobs:
   checks-passed:
     name: Checks Passed
     if: ${{ always() }}
-    needs: [get-prs-slot, js-test, js-unit-test, js-library-test, py-test, py-test-w-db]
+    needs: [get-prs-slot, js-deploy-to-prs-slot, js-test, js-library-test, py-test, py-test-w-db]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if a job above failed or was cancelled
